@@ -64,3 +64,4 @@ body.insession{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 details.sum{border-left:4px solid var(--accent)}
 details.trap{border-left:4px solid var(--bad)}
 details.speaking{box-shadow:0 0 0 2px var(--accent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:20;font-size:.9em}

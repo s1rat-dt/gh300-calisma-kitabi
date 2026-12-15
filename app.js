@@ -62,50 +62,67 @@
 
   const setDock = (html) => { dock.innerHTML = html; document.body.classList.toggle("docked", !!html); };
 
-  // ---------- Sesli okuma (Web Speech API, cihaz üzerinde çalışır) ----------
-  const tts = { on: false, queue: [], ch: null, sec: 0 };
-  const hasTTS = "speechSynthesis" in window;
-  const trVoice = () => speechSynthesis.getVoices().find((v) => /^tr/i.test(v.lang));
-  const htmlToText = (html) => { const d = document.createElement("div"); d.innerHTML = html.replace(/<\/(td|th)>/g, ", </$1>").replace(/<\/(tr|li|p|h\d|div|span)>/g, ". </$1>"); return d.textContent.replace(/\s+/g, " ").replace(/(\.\s*){2,}/g, ". ").trim(); };
-  const chunks = (t) => t.match(/[^.!?]+[.!?]*/g)?.map((s) => s.trim()).filter(Boolean) || [];
-  function ttsSpeakSection(c, i) {
-    tts.ch = c; tts.sec = i;
-    const s = c.sections[i];
-    tts.queue = chunks(s.h + ". " + htmlToText(s.body));
-    document.querySelectorAll("details[data-i]").forEach((d) => { d.classList.toggle("speaking", +d.dataset.i === i); if (+d.dataset.i === i) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); } });
-    ttsNext();
+  // ---------- Sesli okuma (önceden üretilmiş MP3, çevrimdışı önbellekli) ----------
+  const AUDIO_CACHE = "gh300-audio";
+  const player = new Audio(); player.preload = "auto";
+  const tts = { on: false, ch: null, sec: 0, url: null };
+  async function audioBlob(id) {
+    const url = `audio/${id}.mp3?v=${(window.AUDIO_IDX || {})[id] || ""}`;
+    try {
+      const c = await caches.open(AUDIO_CACHE);
+      let r = await c.match(url);
+      if (!r) { r = await fetch(url); if (!r.ok) throw new Error(r.status); await c.put(url, r.clone()); }
+      return await r.blob();
+    } catch (e) { const r = await fetch(url); if (!r.ok) throw e; return r.blob(); }
   }
-  function ttsNext() {
-    if (!tts.on) return;
-    const line = tts.queue.shift();
-    if (line == null) {
-      if (tts.sec + 1 < tts.ch.sections.length) return ttsSpeakSection(tts.ch, tts.sec + 1);
-      return ttsStop();
-    }
-    const u = new SpeechSynthesisUtterance(line);
-    u.lang = "tr-TR"; u.rate = S.rate; const v = trVoice(); if (v) u.voice = v;
-    u.onend = ttsNext; u.onerror = ttsNext;
-    speechSynthesis.speak(u);
+  async function ttsSpeakSection(c, i) {
+    tts.ch = c; tts.sec = i;
+    document.querySelectorAll("details[data-i]").forEach((d) => { d.classList.toggle("speaking", +d.dataset.i === i); if (+d.dataset.i === i) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); } });
+    renderTTSDock();
+    try {
+      const blob = await audioBlob(`${c.id}-${i}`);
+      if (!tts.on || tts.ch !== c || tts.sec !== i) return;
+      if (tts.url) URL.revokeObjectURL(tts.url);
+      tts.url = URL.createObjectURL(blob);
+      player.src = tts.url; player.playbackRate = S.rate;
+      await player.play();
+      setMedia(c, i);
+    } catch (e) { toast("Ses yüklenemedi (çevrimdışıysan önce indir)"); ttsStop(); }
     renderTTSDock();
   }
-  function ttsStart(c, i) { speechSynthesis.cancel(); tts.on = true; ttsSpeakSection(c, i); }
-  function ttsStop() { tts.on = false; tts.queue = []; if (hasTTS) speechSynthesis.cancel(); document.querySelectorAll(".speaking").forEach((d) => d.classList.remove("speaking")); renderTTSDock(); }
+  player.onended = () => { if (tts.on && tts.sec + 1 < tts.ch.sections.length) ttsSpeakSection(tts.ch, tts.sec + 1); else ttsStop(); };
+  player.onplay = player.onpause = () => renderTTSDock();
+  function setMedia(c, i) {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: c.sections[i].h, artist: "GH-300 · " + c.title, artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+    navigator.mediaSession.setActionHandler("nexttrack", () => tts.sec + 1 < tts.ch.sections.length && ttsStart(tts.ch, tts.sec + 1));
+    navigator.mediaSession.setActionHandler("previoustrack", () => ttsStart(tts.ch, Math.max(0, tts.sec - 1)));
+  }
+  function ttsStart(c, i) { player.pause(); tts.on = true; ttsSpeakSection(c, i); }
+  function ttsStop() { tts.on = false; player.pause(); document.querySelectorAll(".speaking").forEach((d) => d.classList.remove("speaking")); renderTTSDock(); }
   function renderTTSDock() {
     if (!location.hash.startsWith("#/ch/")) return;
     const c = ch(location.hash.split("/")[2]);
-    if (!tts.on) return setDock(hasTTS ? `<button class="btn" id="ttsPlay">🔊 Bölümü dinle</button><a class="btn primary" href="#/quiz/${c.id}">📝 Quiz</a>` : `<a class="btn primary" href="#/quiz/${c.id}">📝 Bölüm quizi</a>`);
-    setDock(`<button class="btn" id="ttsPrev">⏮</button><button class="btn" id="ttsPause">${speechSynthesis.paused ? "▶️" : "⏸"}</button><button class="btn" id="ttsRate">${S.rate}×</button><button class="btn" id="ttsNextSec">⏭</button><button class="btn" id="ttsStop">⏹</button>`);
+    if (!tts.on) return setDock(`<button class="btn" id="ttsPlay">🎧 Bölümü dinle</button><a class="btn primary" href="#/quiz/${c.id}">📝 Quiz</a>`);
+    setDock(`<button class="btn" id="ttsPrev">⏮</button><button class="btn" id="ttsPause">${player.paused ? "▶️" : "⏸"}</button><button class="btn" id="ttsRate">${S.rate}×</button><button class="btn" id="ttsNextSec">⏭</button><button class="btn" id="ttsStop">⏹</button>`);
   }
   dock.addEventListener("click", (e) => {
     const id = e.target.closest("button")?.id; if (!id || !id.startsWith("tts")) return;
     const c = ch(location.hash.split("/")[2]);
     if (id === "ttsPlay") { const r = S.read[c.id] || []; const first = c.sections.findIndex((_, i) => !r.includes(i)); ttsStart(c, Math.max(0, first)); }
     if (id === "ttsStop") ttsStop();
-    if (id === "ttsPause") { speechSynthesis.paused ? speechSynthesis.resume() : speechSynthesis.pause(); setTimeout(renderTTSDock, 50); }
-    if (id === "ttsRate") { const r = [1, 1.2, 1.4, 0.9]; S.rate = r[(r.indexOf(S.rate) + 1) % r.length]; save(); renderTTSDock(); }
+    if (id === "ttsPause") player.paused ? player.play() : player.pause();
+    if (id === "ttsRate") { const r = [1, 1.2, 1.4, 0.9]; S.rate = r[(r.indexOf(S.rate) + 1) % r.length]; player.playbackRate = S.rate; save(); renderTTSDock(); }
     if (id === "ttsNextSec" && tts.sec + 1 < c.sections.length) ttsStart(c, tts.sec + 1);
     if (id === "ttsPrev") ttsStart(c, Math.max(0, tts.sec - 1));
   });
+  function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
+  async function downloadAllAudio(btn) {
+    const ids = B.chapters.flatMap((c) => c.sections.map((_, i) => `${c.id}-${i}`));
+    let n = 0;
+    for (const id of ids) { try { await audioBlob(id); } catch (e) { toast("İndirme yarıda kaldı"); return; } btn.textContent = `⬇️ ${++n}/${ids.length}`; }
+    btn.textContent = "✅ Tüm sesler çevrimdışı hazır";
+  }
 
   // ---------- Sayfalar ----------
   function buildDaily() {
@@ -159,7 +176,7 @@
           <summary>${esc(s.h)}</summary>
           <div class="body">${s.body}
             <div class="row" style="margin-top:8px">
-              ${hasTTS ? `<button class="btn" data-say="${i}">🔊 Dinle</button>` : ""}
+              <button class="btn" data-say="${i}">🎧 Dinle</button>
               <button class="btn ${read.includes(i) ? "" : "primary"}" data-mark="${i}" style="flex:1">${read.includes(i) ? "✓ Okundu (geri al)" : "Okudum ✓"}</button>
             </div>
           </div>
@@ -338,9 +355,11 @@
       <div class="tip">🎯 Şu an odaklanman gereken konu: <b>${w.icon} ${esc(w.title)}</b>. Kartına dokunarak quizini başlatabilirsin.</div>
       <div class="card"><div class="row"><span>🃏 Flashcards</span><b>${learnedCards()}/${B.flashcards.length}</b></div>${bar(Math.round((learnedCards() / B.flashcards.length) * 100))}</div>
       <div class="card"><div class="row"><span>🔥 Seri</span><b>${S.streak.n} gün</b></div></div>
+      <button class="btn block" id="dlAudio">⬇️ Tüm sesleri çevrimdışı indir (~10 MB)</button>
       <h2>Deneme geçmişi</h2>
       ${S.exams.length ? S.exams.slice().reverse().map((e) => `<div class="card row"><span>${new Date(e.date).toLocaleString("tr-TR")}</span><b style="color:var(--${e.scaled >= 700 ? "ok" : "bad"})">${e.scaled}</b></div>`).join("") : `<p class="muted">Henüz deneme yok.</p>`}
       <button class="btn block" id="reset" style="margin-top:24px">İlerlemeyi sıfırla</button>`;
+    $("#dlAudio").onclick = (e) => downloadAllAudio(e.currentTarget);
     $("#reset").onclick = () => { if (confirm("Tüm ilerleme silinsin mi?")) { Object.assign(S, { read: {}, quiz: {}, cards: {}, qs: {}, stat: {}, wrong: [], exams: [], streak: { last: null, n: 0 } }); save(); stats(); } };
   }
 
