@@ -62,12 +62,13 @@
 
   const setDock = (html) => { dock.innerHTML = html; document.body.classList.toggle("docked", !!html); };
 
-  // ---------- Sesli okuma (önceden üretilmiş MP3, çevrimdışı önbellekli) ----------
+  // ---------- Sesli özet (önceden üretilmiş MP3, çevrimdışı önbellekli) ----------
   const AUDIO_CACHE = "gh300-audio";
   const player = new Audio(); player.preload = "auto";
-  const tts = { on: false, ch: null, sec: 0, url: null };
+  const tts = { on: false, ch: null, url: null };
+  const audioUrl = (id) => `audio/${id}.mp3?v=${(window.AUDIO_IDX || {})[id] || ""}`;
   async function audioBlob(id) {
-    const url = `audio/${id}.mp3?v=${(window.AUDIO_IDX || {})[id] || ""}`;
+    const url = audioUrl(id);
     try {
       const c = await caches.open(AUDIO_CACHE);
       let r = await c.match(url);
@@ -75,47 +76,60 @@
       return await r.blob();
     } catch (e) { const r = await fetch(url); if (!r.ok) throw e; return r.blob(); }
   }
-  async function ttsSpeakSection(c, i) {
-    tts.ch = c; tts.sec = i;
-    document.querySelectorAll("details[data-i]").forEach((d) => { d.classList.toggle("speaking", +d.dataset.i === i); if (+d.dataset.i === i) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); } });
-    renderTTSDock();
+  // Eski sürümlerden kalan ses dosyalarını önbellekten temizle
+  window.caches?.open(AUDIO_CACHE).then(async (c) => { const ok = new Set(B.chapters.map((x) => new URL(audioUrl(x.id), location.href).href)); for (const r of await c.keys()) if (!ok.has(r.url)) c.delete(r); }).catch(() => {});
+  const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  async function ttsStart(c) {
+    if (tts.on && tts.ch === c) return player.play();
+    tts.on = true; tts.ch = c; renderTTSDock();
     try {
-      const blob = await audioBlob(`${c.id}-${i}`);
-      if (!tts.on || tts.ch !== c || tts.sec !== i) return;
+      const blob = await audioBlob(c.id);
+      if (!tts.on || tts.ch !== c) return;
       if (tts.url) URL.revokeObjectURL(tts.url);
       tts.url = URL.createObjectURL(blob);
-      player.src = tts.url; player.playbackRate = S.rate;
+      player.src = tts.url;
+      await new Promise((r) => { player.onloadedmetadata = r; setTimeout(r, 1500); });
+      const pos = (S.apos || {})[c.id] || 0;
+      if (pos && pos < player.duration - 5) player.currentTime = pos;
+      player.playbackRate = S.rate;
       await player.play();
-      setMedia(c, i);
+      setMedia(c);
     } catch (e) { toast("Ses yüklenemedi (çevrimdışıysan önce indir)"); ttsStop(); }
-    renderTTSDock();
   }
-  player.onended = () => { if (tts.on && tts.sec + 1 < tts.ch.sections.length) ttsSpeakSection(tts.ch, tts.sec + 1); else ttsStop(); };
-  player.onplay = player.onpause = () => renderTTSDock();
-  function setMedia(c, i) {
+  function savePos() { if (tts.ch && player.src) { S.apos = S.apos || {}; S.apos[tts.ch.id] = player.ended ? 0 : player.currentTime; save(); } }
+  player.onended = () => { savePos(); ttsStop(); };
+  player.onplay = player.onpause = () => { savePos(); renderTTSDock(); };
+  player.ontimeupdate = () => { const t = $("#ttsTime"); if (t) t.textContent = `${fmt(player.currentTime)} / ${fmt(player.duration || 0)}`; };
+  const skip = (d) => { player.currentTime = Math.max(0, Math.min((player.duration || 0) - 0.5, player.currentTime + d)); };
+  function setMedia(c) {
     if (!("mediaSession" in navigator)) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: c.sections[i].h, artist: "GH-300 · " + c.title, artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
-    navigator.mediaSession.setActionHandler("nexttrack", () => tts.sec + 1 < tts.ch.sections.length && ttsStart(tts.ch, tts.sec + 1));
-    navigator.mediaSession.setActionHandler("previoustrack", () => ttsStart(tts.ch, Math.max(0, tts.sec - 1)));
+    navigator.mediaSession.metadata = new MediaMetadata({ title: c.icon + " " + c.title, artist: "GH-300 sesli özet", artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+    navigator.mediaSession.setActionHandler("seekbackward", () => skip(-15));
+    navigator.mediaSession.setActionHandler("seekforward", () => skip(15));
   }
-  function ttsStart(c, i) { player.pause(); tts.on = true; ttsSpeakSection(c, i); }
-  function ttsStop() { tts.on = false; player.pause(); document.querySelectorAll(".speaking").forEach((d) => d.classList.remove("speaking")); renderTTSDock(); }
+  function ttsStop() { if (tts.on) savePos(); tts.on = false; player.pause(); renderTTSDock(); }
   function renderTTSDock() {
     if (!location.hash.startsWith("#/ch/")) return;
     const c = ch(location.hash.split("/")[2]);
-    if (!tts.on) return setDock(`<button class="btn" id="ttsPlay">🎧 Bölümü dinle</button><a class="btn primary" href="#/quiz/${c.id}">📝 Quiz</a>`);
-    setDock(`<button class="btn" id="ttsPrev">⏮</button><button class="btn" id="ttsPause">${player.paused ? "▶️" : "⏸"}</button><button class="btn" id="ttsRate">${S.rate}×</button><button class="btn" id="ttsNextSec">⏭</button><button class="btn" id="ttsStop">⏹</button>`);
+    if (!tts.on) { const pos = (S.apos || {})[c.id]; return setDock(`<button class="btn" id="ttsPlay">🎧 ${pos ? "Devam et" : "Sesli özet"}</button><a class="btn primary" href="#/quiz/${c.id}">📝 Quiz</a>`); }
+    setDock(`<button class="btn" id="ttsBack">⏪15</button><button class="btn" id="ttsPause">${player.paused ? "▶️" : "⏸"}<small id="ttsTime" style="display:block;font-size:.65em"></small></button><button class="btn" id="ttsRate">${S.rate}×</button><button class="btn" id="ttsFwd">15⏩</button><button class="btn" id="ttsStop">⏹</button>`);
+    player.ontimeupdate();
   }
   dock.addEventListener("click", (e) => {
     const id = e.target.closest("button")?.id; if (!id || !id.startsWith("tts")) return;
     const c = ch(location.hash.split("/")[2]);
-    if (id === "ttsPlay") { const r = S.read[c.id] || []; const first = c.sections.findIndex((_, i) => !r.includes(i)); ttsStart(c, Math.max(0, first)); }
+    if (id === "ttsPlay") ttsStart(c);
     if (id === "ttsStop") ttsStop();
     if (id === "ttsPause") player.paused ? player.play() : player.pause();
     if (id === "ttsRate") { const r = [1, 1.2, 1.4, 0.9]; S.rate = r[(r.indexOf(S.rate) + 1) % r.length]; player.playbackRate = S.rate; save(); renderTTSDock(); }
-    if (id === "ttsNextSec" && tts.sec + 1 < c.sections.length) ttsStart(c, tts.sec + 1);
-    if (id === "ttsPrev") ttsStart(c, Math.max(0, tts.sec - 1));
+    if (id === "ttsBack") skip(-15);
+    if (id === "ttsFwd") skip(15);
   });
+  async function downloadAllAudio(btn) {
+    let n = 0;
+    for (const c of B.chapters) { try { await audioBlob(c.id); } catch (e) { toast("İndirme yarıda kaldı"); return; } btn.textContent = `⬇️ ${++n}/${B.chapters.length}`; }
+    btn.textContent = "✅ Tüm sesler çevrimdışı hazır";
+  }
   function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
   async function downloadAllAudio(btn) {
     const ids = B.chapters.flatMap((c) => c.sections.map((_, i) => `${c.id}-${i}`));
@@ -170,20 +184,19 @@
       <a href="#/">← Kitap</a>
       <h1>${c.icon} ${esc(c.title)}</h1>
       <p class="muted">${esc(c.en)} · <b>${c.weight}</b></p>
+      ${B.narration?.[c.id] ? `<details class="sum"><summary>🎧 Sesli özet metni</summary><div class="body">${B.narration[c.id].split("\n\n").map((p) => `<p>${esc(p)}</p>`).join("")}</div></details>` : ""}
       ${c.summary ? `<details class="sum" open><summary>⚡ 1 dakikada</summary><div class="body"><ul>${c.summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div></details>` : ""}
       ${c.sections.map((s, i) => `
         <details data-i="${i}" class="${read.includes(i) ? "done" : ""}">
           <summary>${esc(s.h)}</summary>
           <div class="body">${s.body}
             <div class="row" style="margin-top:8px">
-              <button class="btn" data-say="${i}">🎧 Dinle</button>
               <button class="btn ${read.includes(i) ? "" : "primary"}" data-mark="${i}" style="flex:1">${read.includes(i) ? "✓ Okundu (geri al)" : "Okudum ✓"}</button>
             </div>
           </div>
         </details>`).join("")}
       ${c.traps ? `<details class="trap"><summary>🪤 Sınav tuzakları</summary><div class="body"><ul>${c.traps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div></details>` : ""}
       ${next ? `<a class="btn block" href="#/ch/${next.id}" style="text-align:center;text-decoration:none">Sonraki: ${next.icon} ${esc(next.title)} →</a>` : ""}`;
-    app.querySelectorAll("[data-say]").forEach((b) => b.onclick = () => ttsStart(c, +b.dataset.say));
     app.querySelectorAll("[data-mark]").forEach((b) => b.onclick = () => {
       const i = +b.dataset.mark; const r = new Set(S.read[id] || []);
       const nowRead = !r.has(i); nowRead ? r.add(i) : r.delete(i);
@@ -355,7 +368,7 @@
       <div class="tip">🎯 Şu an odaklanman gereken konu: <b>${w.icon} ${esc(w.title)}</b>. Kartına dokunarak quizini başlatabilirsin.</div>
       <div class="card"><div class="row"><span>🃏 Flashcards</span><b>${learnedCards()}/${B.flashcards.length}</b></div>${bar(Math.round((learnedCards() / B.flashcards.length) * 100))}</div>
       <div class="card"><div class="row"><span>🔥 Seri</span><b>${S.streak.n} gün</b></div></div>
-      <button class="btn block" id="dlAudio">⬇️ Tüm sesleri çevrimdışı indir (~10 MB)</button>
+      <button class="btn block" id="dlAudio">⬇️ Sesli özetleri çevrimdışı indir (~13 MB)</button>
       <h2>Deneme geçmişi</h2>
       ${S.exams.length ? S.exams.slice().reverse().map((e) => `<div class="card row"><span>${new Date(e.date).toLocaleString("tr-TR")}</span><b style="color:var(--${e.scaled >= 700 ? "ok" : "bad"})">${e.scaled}</b></div>`).join("") : `<p class="muted">Henüz deneme yok.</p>`}
       <button class="btn block" id="reset" style="margin-top:24px">İlerlemeyi sıfırla</button>`;

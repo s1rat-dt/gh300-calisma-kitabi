@@ -1,25 +1,25 @@
-// Bölüm seslerini üretir: node tools/gen-audio.mjs  (gerekli: pip install edge-tts)
-// Sadece metni değişen bölümler yeniden üretilir (audio/index.js içindeki hash ile).
+// Bölüm sesli özetlerini üretir: node tools/gen-audio.mjs  (gerekli: pip install edge-tts)
+// Kaynak metin narration.js. Yalnızca metni değişen bölümler yeniden üretilir (audio/index.js içindeki hash ile).
 import fs from "fs"; import crypto from "crypto"; import { execFileSync } from "child_process";
 globalThis.window = {};
-await import("../content.js"); await import("../content-plus.js");
-const B = window.BOOK, VOICE = "en-US-EmmaMultilingualNeural";
+await import("../content.js"); await import("../content-plus.js"); await import("../narration.js");
+const B = window.BOOK, VOICE = "tr-TR-EmelNeural";
 const EDGE = process.env.EDGE_TTS || "edge-tts";
-const ent = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " ", rarr: "→", "#39": "'" };
-const toText = (h) => h.replace(/<\/(td|th)>/g, ", ").replace(/<\/(tr|li|p|h\d|div)>|<br\s*\/?>/g, ". ")
-  .replace(/<[^>]+>/g, " ").replace(/&(\w+|#\d+);/g, (m, e) => ent[e] ?? m)
-  .replace(/\s+/g, " ").replace(/\s+([.,])/g, "$1").replace(/([.,]\s*){2,}/g, ". ").trim();
+// Türkçe sesin marka adlarını doğru okuması için yalnızca seste kullanılan okunuşlar
+const SAY = [["Visual Studio Code", "Vijual Studyo Kod"], ["Visual Studio", "Vijual Studyo"], ["Copilot", "Kopaylıt"], ["GitHub", "Githab"],
+  ["Microsoft", "Maykrosoft"], ["JetBrains", "Cetbreyns"], ["Xcode", "Ekskod"], ["Eclipse", "İklips"], ["JavaScript", "Cavaskript"],
+  ["Python", "Paytın"], ["Java", "Cava"], ["Node", "Nod"], ["Escape", "İskeyp"], ["F, R, P, I, T, A", "Ef, Ar, Pi, Ay, Ti, Ey"]];
+const spoken = (t) => SAY.reduce((s, [a, b]) => s.split(a).join(b), t);
 const idxFile = "audio/index.js";
 const old = fs.existsSync(idxFile) ? JSON.parse(fs.readFileSync(idxFile, "utf8").replace(/^window.AUDIO_IDX = |;\s*$/g, "")) : {};
 const idx = {};
-for (const c of B.chapters) c.sections.forEach((s, i) => {
-  const text = s.h + ". " + toText(s.body), id = `${c.id}-${i}`;
+for (const c of B.chapters) {
+  const text = spoken(B.narration[c.id]), file = `audio/${c.id}.mp3`;
   const hash = crypto.createHash("sha1").update(VOICE + text).digest("hex").slice(0, 10);
-  const file = `audio/${id}.mp3`;
-  if (old[id] !== hash || !fs.existsSync(file)) {
+  if (old[c.id] !== hash || !fs.existsSync(file)) {
     execFileSync(EDGE, ["-v", VOICE, "-t", text, "--write-media", file], { stdio: "ignore" });
-    console.log("üretildi", id, text.length);
+    console.log("üretildi", c.id, text.length);
   }
-  idx[id] = hash;
-});
+  idx[c.id] = hash;
+}
 fs.writeFileSync(idxFile, "window.AUDIO_IDX = " + JSON.stringify(idx) + ";\n");

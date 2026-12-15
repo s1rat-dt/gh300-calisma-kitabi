@@ -4,9 +4,9 @@ GitHub Copilot sertifikası (GH-300) için mobil uyumlu, offline çalışan inte
 
 https://s1rat-dt.github.io/gh300-calisma-kitabi/
 
-## Sesli okuma
+## Sesli özet
 
-Bölüm sesleri `audio/` klasöründe, Edge `en-US-EmmaMultilingualNeural` sesiyle önceden üretilir. İçerik değişince yeniden üretmek için:
+Her bölüm için Türkçe, kavramları Türkçeleştirilmiş bir sesli özet var. Metinler `narration.js` dosyasında, sesler `audio/` klasöründe ve Edge `tr-TR-EmelNeural` sesiyle önceden üretilir. Metni değiştirince:
 
 ```sh
 pip install edge-tts
