@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GH-300">
+<title>GH-300 Çalışma Kitabı</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a href="#/" class="brand">🤖 GH-300</a>
+  <div class="actions">
+    <button id="fontBtn" aria-label="Yazı boyutu">Aa</button>
+    <button id="themeBtn" aria-label="Tema">🌓</button>
+  </div>
+</header>
+<main id="app"></main>
+<nav class="tabs">
+  <a href="#/" data-tab="home">📚<span>Kitap</span></a>
+  <a href="#/cards" data-tab="cards">🃏<span>Kartlar</span></a>
+  <a href="#/exam" data-tab="exam">⏱️<span>Deneme</span></a>
+  <a href="#/stats" data-tab="stats">📈<span>İlerleme</span></a>
+</nav>
+<script src="content.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
