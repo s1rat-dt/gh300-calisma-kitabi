@@ -397,5 +397,10 @@
   addEventListener("hashchange", route);
   route();
 
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+  if ("serviceWorker" in navigator) {
+    // Yeni sürüm devreye girince sayfayı bir kez yenile, eski dosyalar ekranda kalmasın
+    const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register("sw.js");
+  }
 })();
