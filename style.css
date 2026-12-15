@@ -51,3 +51,16 @@ pre{padding:10px;overflow-x:auto}
 .big{font-size:2.4em;font-weight:800;text-align:center;margin:10px 0}
 h1{font-size:1.4em;margin:6px 0}
 h2{font-size:1.15em}
+.dock{position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));display:none;gap:8px;padding:10px 16px;background:var(--bg);border-top:1px solid var(--border);z-index:6;max-width:720px;margin:0 auto}
+body.docked .dock{display:flex}
+.dock .btn{flex:1;padding:14px 8px;font-size:16px;text-align:center;text-decoration:none}
+body.docked{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+body.insession .tabs{display:none}
+body.insession .dock{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+body.insession{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.btn:disabled{opacity:.45}
+.hero{display:block;width:100%;text-align:left;border:0;border-radius:16px;padding:16px;margin:10px 0;color:#fff;font-size:1em;cursor:pointer;background:linear-gradient(135deg,#8250df,#1f6feb)}
+.hero small{opacity:.9}
+details.sum{border-left:4px solid var(--accent)}
+details.trap{border-left:4px solid var(--bad)}
+details.speaking{box-shadow:0 0 0 2px var(--accent)}

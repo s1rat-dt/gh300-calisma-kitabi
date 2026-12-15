@@ -1,5 +1,5 @@
-const C = "gh300-v1";
-const FILES = ["./", "index.html", "style.css", "app.js", "content.js", "manifest.webmanifest", "icon.svg", "icon-512.png"];
+const C = "gh300-v2";
+const FILES = ["./", "index.html", "style.css", "app.js", "content.js", "content-plus.js", "manifest.webmanifest", "icon.svg", "icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k))))); self.clients.claim(); });
 // Network-first: online iken güncel içerik, offline iken cache
