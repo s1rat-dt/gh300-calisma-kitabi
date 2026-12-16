@@ -67,7 +67,19 @@ d5: `Verimlilik ve test bölümüne hoş geldin. Bu bölüm sınavın yaklaşık
 
 Dördüncü alan güvenlik ve performans. Kodu seçip bu kodda güvenlik açığı var mı diye sorabilirsin: veritabanı enjeksiyonu, sayfalar arası betik saldırısı ya da eksik girdi doğrulaması gibi. Performans için algoritma karmaşıklığını, gereksiz döngüleri ve önbellekleme fırsatlarını sorabilirsin. Bir de otomatik düzeltme özelliği var: kod taraması bir güvenlik uyarısı ürettiğinde, bunun için düzeltme önerir. Dikkat: bu özellik Copilot lisansının değil, GitHub'ın gelişmiş güvenlik ürününün, yani kod güvenliği özelliğinin parçasıdır. Sınavda bunu Copilot lisansıyla değil, kod taramasıyla ilişkilendir.
 
-Son bir uyarı: gerçek üretim verisini asla isteme koyma. Test için ihtiyacın olan veriyi Copilot'a yapay olarak ürettir.`,
+Son bir uyarı: gerçek üretim verisini asla isteme koyma. Test için ihtiyacın olan veriyi Copilot'a yapay olarak ürettir.
+
+Şimdi deneme sınavında en çok hata yapılan noktalara geçelim. Yeni sınav uzun senaryolar soruyor ve senden en dar, en doğru aracı seçmeni bekliyor. Birinci kural: sadece seçili metodu belgelemek ve önerilen değişikliği doğrudan editörde görmek istiyorsan doğru cevap satır içi sohbettir, yani Inline Chat ve doc komutu. Soru modu ya da açıklama eylemi kodu sadece açıklar, plan modu ise yalnızca plan çıkarır.
+
+İkinci kural: bir çekme isteğini, yani pull request'i, dalı değiştirmeden incelettirmek istiyorsan Copilot'u inceleyici olarak eklersin. Bu Copilot kod incelemesidir ve sadece yorum bırakır. Oysa çekme isteği yorumunda Copilot'tan bahsetmek, yani at işaretiyle çağırmak, bulut ajanını çalıştırır ve dala değişiklik gönderir. Bu ayrımı mutlaka hatırla.
+
+Üçüncü kural: Copilot sohbeti test kodu önerir, testleri kendiliğinden çalıştırmaz. Testleri çalıştırmak, sonucu yorumlamak ve kapsamı kontrol etmek senin görevin. Dış bağımlılıklar, örneğin ödeme servisi ya da veritabanı için sahte nesneler, yani mock kullanılmasını iste. Uç durumları prompt içinde açıkça say: boş değer, geçersiz biçim, sınır değerler.
+
+Dördüncü kural: testlerin geçmesi kodun güvenli olduğunu kanıtlamaz. Fonksiyonel testler davranışı doğrular. Ama SQL enjeksiyonu, koda gömülü parola ya da eksik yetki kontrolü testlerden rahatça geçebilir. Bunun için kod taraması ve insan incelemesi gerekir.
+
+Beşinci kural: çekme isteği özeti kendiliğinden güncellenmez. Son commit'ten sonra özeti yeniden üret, oku, düzelt ve sonra kaydet. Commit mesajı üreticisi ise sadece o commit'i anlatır, çekme isteği açıklamasının yerini tutmaz.
+
+Altıncı kural: bağlam temizliği. Yeni bir API sürümüne geçiyorsan eski dosyayı kapat ve sadece ilgili güncel dosyayı açık tut. Açık sekmeler bağlama girer ve Copilot eski kalıpları önermeye devam eder. Son olarak, mevcut sohbette konuştuğun bir planı bulut ajanına devretmek istiyorsan yeni sohbet açma. Aynı sohbette kısa bir görev komutu gönder, böylece ajan konuşma bağlamını devralır.`,
 
 d6: `Gizlilik ve güvenlik önlemleri bölümüne hoş geldin. Bu son bölüm sınavın yaklaşık yüzde on ile on beşini oluşturuyor ve Copilot'un neye erişebileceğini nasıl sınırlayacağını anlatıyor.
 
@@ -81,5 +93,13 @@ Bu konudaki iki büyük tuzağı aklına kazı. Birincisi: Copilot için özel b
 
 Dördüncü konu çıktının sahipliği. GitHub, Copilot önerileri üzerinde sahiplik iddia etmez. Kabul ettiğin kod senin sorumluluğundadır. İş ve kurumsal planlarda fikri mülkiyet güvencesi, yani olası bir telif davasına karşı tazmin taahhüdü vardır. Bunun koşullarından biri genellikle herkese açık kod filtresinin engelle konumunda olmasıdır. Ayrıca öneriler benzersiz değildir, başka kullanıcılara da benzer öneriler gelebilir.
 
-Son konu sorun giderme. Hiç öneri gelmiyorsa şunlara bak: oturum açık mı, koltuk ya da abonelik aktif mi, o dil kapatılmış mı, dosya hariç tutulmuş mu ve durum çubuğundaki simge ne gösteriyor. Ağ hatası alıyorsan kurumsal vekil sunucuyu, güvenlik duvarını, şifreli trafik denetimini ve GitHub adreslerinin izin listesinde olup olmadığını kontrol et. Hariç tutma çalışmıyorsa otuz dakika bekle ya da editörü yeniden yükle, desen yazımını kontrol et ve o yüzeyin desteklenip desteklenmediğine bak. Öneriler kalitesizse ilgili dosyaları aç, alakasızları kapat, daha açık yorumlar ve isimler kullan, örnek ver. Ve ayrıntılı log gerekiyorsa editörün çıktı panelinde GitHub Copilot kanalına bak ya da tanılama toplama komutunu çalıştır.`,
+Son konu sorun giderme. Hiç öneri gelmiyorsa şunlara bak: oturum açık mı, koltuk ya da abonelik aktif mi, o dil kapatılmış mı, dosya hariç tutulmuş mu ve durum çubuğundaki simge ne gösteriyor. Ağ hatası alıyorsan kurumsal vekil sunucuyu, güvenlik duvarını, şifreli trafik denetimini ve GitHub adreslerinin izin listesinde olup olmadığını kontrol et. Hariç tutma çalışmıyorsa otuz dakika bekle ya da editörü yeniden yükle, desen yazımını kontrol et ve o yüzeyin desteklenip desteklenmediğine bak. Öneriler kalitesizse ilgili dosyaları aç, alakasızları kapat, daha açık yorumlar ve isimler kullan, örnek ver. Ve ayrıntılı log gerekiyorsa editörün çıktı panelinde GitHub Copilot kanalına bak ya da tanılama toplama komutunu çalıştır.
+
+Şimdi deneme sınavındaki kritik gizlilik senaryolarına bakalım. Birinci senaryo: bir hata sadece düzenlemeye tabi müşteri kayıtlarının bulunduğu bir dışa aktarma dosyasında ortaya çıkıyor. Doğru çözüm, hatayı tetikleyen uç durumu koruyan sentetik, yani yapay kayıtlar üretmek, gerçek dosyayı kapatıp bağlamdan çıkarmak ve üretilen kodu incelemek ve test etmektir. Kendi anahtarını getir modeli, yani BYOK, veriyi korumaz. Veriyi sadece seçtiğin sağlayıcıya yönlendirir. Web aramasını kapatmak da sohbete eklediğin dosyayı korumaz. Açık bırakılan dosya da bağlama girebilir.
+
+İkinci senaryo: BYOK kullanıyorsan ve şirket kuralları onaylı veri işleme gerektiriyorsa, depo bağlamını göndermeden önce seçtiğin sağlayıcının kullanım şartlarını ve veri işleme politikasını incelersin. GitHub'ın güven merkezi sadece GitHub'ın uygulamalarını anlatır.
+
+Üçüncü senaryo: bir dosyaya hangi hariç tutma kuralının uygulandığını görmek için editörün alt çubuğundaki Copilot durum simgesinin üzerine gelirsin. Desenlerde dikkat: yıldız anahtarı ve iki yıldız bölü nokta env değeri, Git olmayan klasörler dahil her yerdeki env dosyalarını kapsar. Başında sadece eğik çizgi olan desen yalnızca kökteki dosyayı kapsar. Bir klasörün tamamı için klasör adının iki yanına iki yıldız konur.
+
+Dördüncü senaryo: genel kodla eşleşen öneriler izinliyse, Copilot kaynağı ve lisansı gösterir. Kodu kullanmadan önce lisansı incelemek senin sorumluluğundur. Engelli ayarda ise eşleşen öneri hiç gösterilmez. Beşinci olarak, her dili kapatıp sadece YAML'ı açık bırakmak için ayar nesnesinde yıldız yanlış, YAML doğru yazılır. Son olarak, içerik ve kod güvenliği filtreleri koda gömülü parola gibi güvensiz önerileri gizler. Ama bu bir garanti değildir, gizli bilgi taraması ve insan incelemesi devam eder.`,
 };

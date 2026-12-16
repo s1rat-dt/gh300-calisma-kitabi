@@ -6,6 +6,8 @@
   const DAY = 864e5;
   const INTERVALS = [0, 1, 3, 7, 16, 35]; // gün; Leitner kutusu → bir sonraki tekrar
   const WEIGHT = { d1: 17.5, d2: 27.5, d3: 12.5, d4: 12.5, d5: 12.5, d6: 12.5 };
+  // Practice Assessment sonucuna göre ek odak çarpanı (d5 en zayıf, sonra d6, d2)
+  const FOCUS = { d5: 1.8, d6: 1.5, d2: 1.15 };
 
   const S = Object.assign({ read: {}, quiz: {}, cards: {}, qs: {}, stat: {}, wrong: [], exams: [], streak: { last: null, n: 0 }, theme: null, fs: 17, rate: 1 }, JSON.parse(localStorage.getItem(KEY) || "{}"));
   // v1 → v2: kart kutuları sayı olarak tutuluyordu
@@ -47,7 +49,7 @@
 
   // Zayıflık skoru: sınav ağırlığı × hata oranı (hiç çözülmemiş konu %50 sayılır)
   const acc = (d) => { const s = S.stat[d]; return s && s[1] ? s[0] / s[1] : null; };
-  const weakest = () => B.chapters.map((c) => ({ c, score: WEIGHT[c.id] * (1 - (acc(c.id) ?? 0.5)) })).sort((a, b) => b.score - a.score)[0].c;
+  const weakest = () => B.chapters.map((c) => ({ c, score: WEIGHT[c.id] * (FOCUS[c.id] || 1) * (1 - (acc(c.id) ?? 0.5)) })).sort((a, b) => b.score - a.score)[0].c;
 
   // ---------- Tema & yazı ----------
   const applyPrefs = () => {
@@ -131,12 +133,6 @@
     btn.textContent = "✅ Tüm sesler çevrimdışı hazır";
   }
   function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
-  async function downloadAllAudio(btn) {
-    const ids = B.chapters.flatMap((c) => c.sections.map((_, i) => `${c.id}-${i}`));
-    let n = 0;
-    for (const id of ids) { try { await audioBlob(id); } catch (e) { toast("İndirme yarıda kaldı"); return; } btn.textContent = `⬇️ ${++n}/${ids.length}`; }
-    btn.textContent = "✅ Tüm sesler çevrimdışı hazır";
-  }
 
   // ---------- Sayfalar ----------
   function buildDaily() {
@@ -147,11 +143,21 @@
     let fresh = shuffle(B.questions.filter((q, i) => q.d === w.id && !S.qs[i]));
     if (fresh.length < 4) fresh = fresh.concat(shuffle(B.questions.filter((q, i) => !S.qs[i] && q.d !== w.id)));
     fresh = fresh.slice(0, Math.max(3, 8 - qDue.length));
+    // Odak konulardan (d5, d6) her gün en az birer yeni soru
+    for (const d of ["d5", "d6"]) if (!fresh.some((q) => q.d === d)) { const f = shuffle(B.questions.filter((q, i) => q.d === d && !S.qs[i] && !fresh.includes(q)))[0]; if (f) fresh.push(f); }
     const qs = [...qDue, ...fresh].map((q) => ({ t: "q", q }));
     const cs = [...cardsDue, ...newCards].map((i) => ({ t: "c", i }));
     // kart / soru dönüşümlü
     const out = []; while (qs.length || cs.length) { if (cs.length) out.push(cs.shift()); if (qs.length) out.push(qs.shift()); if (qs.length) out.push(qs.shift()); }
     return out;
+  }
+
+  // Zayıf konu oturumu: önce yanlışlar, sonra çözülmemişler, sonra SRS'te zayıf olanlar
+  const FOCUS_PLAN = { d5: 6, d6: 5, d2: 4 };
+  function buildFocus() {
+    const idx = (d) => B.questions.map((q, i) => [q, i]).filter(([q]) => q.d === d);
+    const rank = ([, i]) => (S.wrong.includes(i) ? 0 : !S.qs[i] ? 1 : 2) + Math.random() * 0.9;
+    return shuffle(Object.entries(FOCUS_PLAN).flatMap(([d, k]) => idx(d).sort((a, b) => rank(a) - rank(b)).slice(0, k).map(([q]) => ({ q }))));
   }
 
   function home() {
@@ -166,6 +172,7 @@
         <div class="row"><b>▶️ Bugünkü metro oturumu</b><span>${streak ? "🔥 " + streak + " gün" : ""}</span></div>
         <small>~10 dk · ${due ? due + " tekrar zamanı gelmiş öğe" : "yeni sorular"} + zayıf konundan sorular</small>
       </button>
+      <button class="card" id="focus" style="width:100%;text-align:left"><div class="row"><span>🎯 <b>Zayıf konular</b> · Verimlilik, Gizlilik, Özellikler</span><span class="badge">15 soru</span></div><small class="muted">Practice Assessment sonucuna göre: önce yanlışların, sonra hiç çözmediklerin</small></button>
       <a class="card" href="#/ch/${w.id}"><div class="row"><span>🎯 Önerilen konu: <b>${w.icon} ${esc(w.title)}</b></span><span class="badge">${acc(w.id) == null ? "henüz çözülmedi" : "%" + Math.round(acc(w.id) * 100)}</span></div></a>
       ${S.wrong.length ? `<a class="card" href="#/review"><div class="row"><span>🔁 Yanlışlarımı tekrar et</span><span class="badge">${S.wrong.length} soru</span></div></a>` : ""}
       <div class="card"><div class="row"><b>Okuma ilerlemesi</b><span class="badge">${done}/${total} bölüm</span></div>${bar(Math.round((done / total) * 100))}</div>
@@ -174,6 +181,7 @@
           <small>${esc(c.en)}${S.quiz[c.id] != null ? ` · Quiz: %${S.quiz[c.id]}` : ""}</small>${bar(readPct(c))}</a>`).join("")}
       <p class="muted" style="font-size:.8em">Resmi GH-300 başlıklarına göre hazırlandı (${esc(B.updated)}). Geçme notu 700/1000. Plan, kota ve saklama süreleri değişebilir. Kesin bilgi için docs.github.com. Ayrıca Microsoft Learn'deki ücretsiz <b>GH-300 Practice Assessment</b>'ı da çöz.</p>`;
     $("#daily").onclick = () => { const items = buildDaily(); startSession(items, "practice", "Metro oturumu", { back: "#/", daily: true }); };
+    $("#focus").onclick = () => startSession(buildFocus(), "practice", "Zayıf konular", { back: "#/" });
   }
 
   function chapter(id) {
@@ -338,13 +346,13 @@
     const last = S.exams.slice(-1)[0];
     app.innerHTML = `
       <h1>⏱️ Deneme sınavı</h1>
-      <p>Sorular konu ağırlıklarına göre dağıtılır. Cevaplar sınav bitince gösterilir. Soru ekranında sola kaydırarak sonraki soruya geçebilirsin.</p>
+      <p>Sorular konu ağırlıklarına göre dağıtılır, ancak zayıf olduğun Verimlilik (d5) ve Gizlilik (d6) konularından daha fazla soru gelir. Cevaplar sınav bitince gösterilir. Soru ekranında sola kaydırarak sonraki soruya geçebilirsin.</p>
       ${last ? `<p class="muted">Son deneme: <b>${last.scaled}/1000</b></p>` : ""}
       <button class="btn block primary" id="mini">Mini deneme: 30 soru · 50 dk</button>
       <button class="btn block" id="full">Tam deneme: 60 soru · 100 dk</button>
       <p class="muted" style="font-size:.85em">Havuzda ${B.questions.length} soru var (${B.questions.filter(isMulti).length} tanesi çoklu seçimli).</p>`;
-    $("#mini").onclick = () => startSession(shuffle(weighted({ d1: 5, d2: 9, d3: 4, d4: 4, d5: 4, d6: 4 })), "exam", "Mini deneme", { back: "#/exam", minutes: 50 });
-    $("#full").onclick = () => startSession(shuffle(weighted({ d1: 11, d2: 17, d3: 8, d4: 8, d5: 8, d6: 8 })), "exam", "Tam deneme", { back: "#/exam", minutes: 100 });
+    $("#mini").onclick = () => startSession(shuffle(weighted({ d1: 4, d2: 8, d3: 3, d4: 3, d5: 7, d6: 5 })), "exam", "Mini deneme", { back: "#/exam", minutes: 50 });
+    $("#full").onclick = () => startSession(shuffle(weighted({ d1: 9, d2: 16, d3: 6, d4: 6, d5: 13, d6: 10 })), "exam", "Tam deneme", { back: "#/exam", minutes: 100 });
   }
   function cards() {
     const due = dueKeys(S.cards, 999);
